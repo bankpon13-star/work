@@ -3,213 +3,176 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ระบบจัดการออเดอร์อัจฉริยะ (Voice & Table)</title>
+    <title>ระบบสั่งของ & สรุปรายรับอัจฉริยะ</title>
     <style>
-        :root { --primary: #28a745; --blue: #007bff; --danger: #dc3545; }
-        body { font-family: 'Sarabun', sans-serif; background: #f0f2f5; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
-        .container { max-width: 1000px; width: 100%; }
-        .card { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 20px; text-align: center; }
+        :root { --primary: #28a745; --blue: #007bff; --orange: #fd7e14; }
+        body { font-family: 'Sarabun', sans-serif; background: #f4f7f6; margin: 0; padding: 20px; }
+        .container { max-width: 1100px; margin: auto; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
         
-        /* สไตล์ไมโครโฟน */
-        .btn-mic { width: 80px; height: 80px; border-radius: 50%; border: none; background: var(--primary); color: white; font-size: 30px; cursor: pointer; transition: 0.3s; }
-        .btn-mic.recording { background: var(--danger); animation: pulse 1s infinite; }
-        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+        /* ช่องพิมพ์สั่งงาน */
+        .input-group { display: flex; gap: 10px; margin-top: 15px; }
+        #manualCmd { flex: 1; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; }
+        
+        /* ส่วนสรุปรายรับ */
+        .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 10px; }
+        .summary-item { background: #eef2f7; padding: 15px; border-radius: 8px; text-align: center; border-bottom: 4px solid var(--blue); }
+        .summary-item h4 { margin: 0; font-size: 14px; color: #666; }
+        .summary-item p { margin: 5px 0 0; font-size: 20px; font-weight: bold; color: var(--blue); }
 
-        /* สไตล์ตาราง */
-        .table-container { overflow-x: auto; background: white; border-radius: 10px; }
-        table { width: 100%; border-collapse: collapse; min-width: 800px; }
-        th, td { border: 1px solid #dee2e6; padding: 12px; text-align: center; }
-        th { background: var(--blue); color: white; position: sticky; top: 0; }
-        tr:nth-child(even) { background: #f8f9fa; }
-        tr:hover { background: #f1f1f1; }
-        .highlight { background: #fff3cd !important; font-weight: bold; color: #856404; transition: 0.5s; }
+        /* ปุ่มและตาราง */
+        .btn { padding: 12px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; color: white; }
+        .btn-mic { background: var(--primary); width: 60px; }
+        .btn-mic.recording { background: #dc3545; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
         
-        /* อินพุตและปุ่ม */
-        input { padding: 10px; width: 250px; border: 1px solid #ddd; border-radius: 5px; }
-        .btn { padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; color: white; transition: 0.2s; }
-        .btn-add { background: var(--blue); }
-        .btn-save { background: #17a2b8; width: 100%; padding: 15px; font-size: 18px; margin-top: 20px; }
-        .btn:active { opacity: 0.8; }
+        .table-container { overflow-x: auto; margin-top: 20px; background: white; border-radius: 10px; }
+        table { width: 100%; border-collapse: collapse; min-width: 900px; }
+        th, td { border: 1px solid #eee; padding: 10px; text-align: center; }
+        th { background: #f8f9fa; color: #333; }
+        .highlight { background: #fff3cd !important; transition: 0.5s; }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <!-- ส่วนสั่งงานด้วยเสียง -->
+    <!-- 1. ส่วนควบคุม: เสียง และ พิมพ์ -->
     <div class="card">
-        <h2>🎙️ สั่งของด้วยเสียงลงตาราง</h2>
-        <p id="status">กดไมค์แล้วพูด เช่น "ไทยใหญ่ หอยใหญ่ 5 ปลา 2" หรือ "เพิ่มลูกค้า เจ๊แดง"</p>
-        <button id="micBtn" class="btn-mic">🎤</button>
-        <div id="latestSpeech" style="margin-top:15px; font-weight:bold; color:var(--blue); min-height: 1.5em;"></div>
+        <h3>🎙️ สั่งของ (พูด หรือ พิมพ์)</h3>
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <button id="micBtn" class="btn btn-mic">🎤</button>
+            <div id="status" style="font-size: 14px; color: #666;">กดไมค์ หรือ พิมพ์ด้านล่าง</div>
+        </div>
+        <div class="input-group">
+            <input type="text" id="manualCmd" placeholder="พิมพ์เช่น: ไทยใหญ่ หอยใหญ่ 5 ปลา 2 (แล้วกด Enter)">
+            <button class="btn" style="background: var(--blue);" onclick="handleManualInput()">ส่งคำสั่ง</button>
+        </div>
+        <div id="latestSpeech" style="margin-top:10px; font-weight:bold; color:var(--blue);"></div>
     </div>
 
-    <!-- ส่วนเพิ่มลูกค้าใหม่ -->
+    <!-- 2. ส่วนหน้ารายรับ / สรุปยอดขาย (แบบง่าย) -->
+    <div class="card" style="border-left: 5px solid var(--orange);">
+        <h3>📊 สรุปจำนวนยอดขายวันนี้</h3>
+        <div id="summaryDashboard" class="summary-grid">
+            <!-- ยอดรวมจะขึ้นที่นี่ -->
+        </div>
+    </div>
+
+    <!-- 3. ตารางออเดอร์ -->
     <div class="card">
-        <input type="text" id="newCustInput" placeholder="พิมพ์ชื่อลูกค้าใหม่...">
-        <button class="btn btn-add" onclick="addNewCustomerManual()">➕ เพิ่มรายชื่อ</button>
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h3>📋 รายการลูกค้า</h3>
+            <button class="btn" style="background: #6c757d;" onclick="addNewCustomerManual()">+ เพิ่มลูกค้า</button>
+        </div>
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ลูกค้า</th>
+                        <th>หอยใหญ่</th><th>หอยเล็ก</th><th>ปลา</th><th>ส้ม</th>
+                        <th>ปลาขวด</th><th>ส้มขวด</th><th>กระเทียม</th><th>มะขาม</th>
+                    </tr>
+                </thead>
+                <tbody id="customerTable"></tbody>
+            </table>
+        </div>
     </div>
-
-    <!-- ตารางแสดงผล -->
-    <div class="table-container">
-        <table>
-            <thead>
-                <tr>
-                    <th>ลูกค้า</th>
-                    <th>หอยใหญ่</th><th>หอยเล็ก</th><th>ปลา</th><th>ส้ม</th>
-                    <th>ปลาขวด</th><th>ส้มขวด</th><th>กระเทียม</th><th>มะขาม</th>
-                </tr>
-            </thead>
-            <tbody id="customerTable"></tbody>
-        </table>
-    </div>
-
-    <!-- ปุ่มบันทึก -->
-    <button id="saveBtn" class="btn btn-save" onclick="saveToSheets()">💾 บันทึกรายการทั้งหมดลง Google Sheets</button>
 </div>
 
 <script>
-    // ข้อมูลเริ่มต้น
-    const defaultCustomers = ["ไทยใหญ่", "โทรเก่า", "แผง 23", "อานนท์", "โทร 2", "ตุ้ย", "แนนใหม่", "พม่า", "พี่วันเก่า", "อู๊ด", "นกน้อย", "จำปี", "ขนมจีน", "บัง", "ผักดอง", "เดชา", "ลุง", "ใบตอง", "ตาข่าย", "เจ๊ออ", "จงจิตร", "มีมี่", "ป้าผา", "เสือ 2", "ลูกเมียน", "เจ๊กัน", "เจ๊ตาล", "ฝาส้ม", "ถังฟ้า", "ป้าเมียน", "เจ๊ไก่", "แตงโม", "ไข่", "ป้าแพร", "วิโรจน์"];
     const products = ["หอยใหญ่", "หอยเล็ก", "ปลา", "ส้ม", "ปลาขวด", "ส้มขวด", "กระเทียม", "มะขาม"];
-    const GOOGLE_SCRIPT_URL = "ใส่_URL_APPS_SCRIPT_ของคุณที่นี่"; 
+    let customers = JSON.parse(localStorage.getItem('myCustomerList')) || ["ไทยใหญ่", "โทรเก่า", "แผง 23", "อานนท์"];
 
-    let customers = JSON.parse(localStorage.getItem('myCustomerList')) || defaultCustomers;
+    // --- การแสดงผล ---
+    function renderAll() {
+        renderTable();
+        updateSummary();
+    }
 
-    // --- ส่วนแสดงผลตาราง ---
     function renderTable() {
-        const tableBody = document.getElementById('customerTable');
-        tableBody.innerHTML = '';
-        customers.forEach(name => {
-            let row = `<tr id="row-${name}"><td><strong>${name}</strong></td>`;
-            products.forEach(p => { 
-                row += `<td id="cell-${name}-${p}" contenteditable="true"></td>`; 
+        const tbody = document.getElementById('customerTable');
+        tbody.innerHTML = customers.map(name => `
+            <tr id="row-${name}">
+                <td style="background:#f9f9f9;"><strong>${name}</strong></td>
+                ${products.map(p => `<td id="cell-${name}-${p}" contenteditable="true" oninput="updateSummary()"></td>`).join('')}
+            </tr>
+        `).join('');
+    }
+
+    function updateSummary() {
+        const dashboard = document.getElementById('summaryDashboard');
+        dashboard.innerHTML = '';
+        products.forEach(p => {
+            let total = 0;
+            customers.forEach(c => {
+                let val = parseFloat(document.getElementById(`cell-${c}-${p}`).textContent) || 0;
+                total += val;
             });
-            row += `</tr>`;
-            tableBody.innerHTML += row;
+            dashboard.innerHTML += `
+                <div class="summary-item">
+                    <h4>${p}</h4>
+                    <p id="total-${p}">${total}</p>
+                </div>
+            `;
         });
     }
 
-    // --- ส่วนเพิ่มลูกค้า ---
-    function addNewCustomerManual() {
-        const input = document.getElementById('newCustInput');
-        const name = input.value.trim();
-        if (name && !customers.includes(name)) {
-            customers.push(name);
-            localStorage.setItem('myCustomerList', JSON.stringify(customers));
-            renderTable();
-            input.value = '';
-            scrollToRow(name);
-        }
+    // --- การจัดการคำสั่ง (Manual & Voice) ---
+    function handleManualInput() {
+        const input = document.getElementById('manualCmd');
+        processOrder(input.value);
+        input.value = '';
     }
 
-    function scrollToRow(name) {
-        const row = document.getElementById(`row-${name}`);
-        if(row) {
-            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            row.style.background = "#e8f4fd";
-            setTimeout(() => row.style.background = "", 2000);
-        }
-    }
+    // รองรับการกด Enter ในช่องพิมพ์
+    document.getElementById('manualCmd').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') handleManualInput();
+    });
 
-    // --- ส่วนระบบเสียง ---
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const recognition = new SpeechRecognition();
-    recognition.lang = 'th-TH';
-
-    document.getElementById('micBtn').onclick = () => recognition.start();
-
-    recognition.onstart = () => {
-        document.getElementById('micBtn').classList.add('recording');
-        document.getElementById('status').textContent = "กำลังฟัง...";
-    };
-
-    recognition.onresult = (event) => {
-        const text = event.results[0][0].transcript;
-        document.getElementById('latestSpeech').textContent = `ได้ยินว่า: "${text}"`;
-        
-        // 1. ตรวจสอบการสั่งเพิ่มลูกค้า
-        if (text.includes("เพิ่มลูกค้า")) {
-            let newName = text.replace("เพิ่มลูกค้า", "").trim();
-            if(newName) {
-                document.getElementById('newCustInput').value = newName;
-                addNewCustomerManual();
-                speak(`เพิ่มลูกค้า ${newName} สำเร็จ`);
-                return;
-            }
-        }
-
-        // 2. ตรวจสอบการสั่งของลงตาราง
+    function processOrder(text) {
+        if (!text) return;
         let foundCustomer = customers.find(c => text.includes(c));
         if (foundCustomer) {
             products.forEach(p => {
                 let regex = new RegExp(`${p}\\s?(\\d+)`, 'g');
                 let match = regex.exec(text);
                 if (match) {
-                    let cell = document.getElementById(`cell-${foundCustomer}-${p}`);
+                    const cell = document.getElementById(`cell-${foundCustomer}-${p}`);
                     cell.textContent = match[1];
                     cell.classList.add('highlight');
                     setTimeout(() => cell.classList.remove('highlight'), 2000);
                 }
             });
-            scrollToRow(foundCustomer);
-            speak(`ลงรายการให้คุณ ${foundCustomer} เรียบร้อยค่ะ`);
-        }
-    };
-
-    recognition.onend = () => {
-        document.getElementById('micBtn').classList.remove('recording');
-        document.getElementById('status').textContent = "บันทึกแล้ว พูดต่อได้เลย";
-    };
-
-    function speak(msg) {
-        const u = new SpeechSynthesisUtterance(msg);
-        u.lang = 'th-TH';
-        window.speechSynthesis.speak(u);
-    }
-
-    // --- ส่วนบันทึกลง Google Sheets ---
-    async function saveToSheets() {
-        const btn = document.getElementById('saveBtn');
-        btn.disabled = true;
-        btn.textContent = "⌛ กำลังบันทึกข้อมูล...";
-
-        let allData = [];
-        customers.forEach(name => {
-            let rowData = { customer: name };
-            let hasOrder = false;
-            products.forEach(p => {
-                let val = document.getElementById(`cell-${name}-${p}`).textContent;
-                rowData[p] = val || 0;
-                if(val) hasOrder = true;
-            });
-            if(hasOrder) allData.push(rowData);
-        });
-
-        if(allData.length === 0) {
-            alert("ไม่มีข้อมูลออเดอร์ในตาราง");
-            btn.disabled = false;
-            btn.textContent = "💾 บันทึกรายการทั้งหมดลง Google Sheets";
-            return;
-        }
-
-        try {
-            await fetch(GOOGLE_SCRIPT_URL, {
-                method: 'POST',
-                mode: 'no-cors',
-                body: JSON.stringify(allData)
-            });
-            alert("บันทึกสำเร็จ!");
-        } catch (e) {
-            alert("เกิดข้อผิดพลาดในการเชื่อมต่อ");
-        } finally {
-            btn.disabled = false;
-            btn.textContent = "💾 บันทึกรายการทั้งหมดลง Google Sheets";
+            updateSummary();
+            document.getElementById(`row-${foundCustomer}`).scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
     }
 
-    // เริ่มต้นแสดงตาราง
-    renderTable();
+    // --- ระบบเสียง ---
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+        const rec = new SpeechRecognition();
+        rec.lang = 'th-TH';
+        document.getElementById('micBtn').onclick = () => rec.start();
+        rec.onstart = () => { document.getElementById('micBtn').classList.add('recording'); };
+        rec.onresult = (e) => {
+            const text = e.results[0][0].transcript;
+            document.getElementById('latestSpeech').textContent = `ยินว่า: "${text}"`;
+            processOrder(text);
+        };
+        rec.onend = () => { document.getElementById('micBtn').classList.remove('recording'); };
+    }
+
+    function addNewCustomerManual() {
+        let name = prompt("ระบุชื่อลูกค้าใหม่:");
+        if (name && !customers.includes(name)) {
+            customers.push(name);
+            localStorage.setItem('myCustomerList', JSON.stringify(customers));
+            renderAll();
+        }
+    }
+
+    renderAll();
 </script>
-
 </body>
 </html>
